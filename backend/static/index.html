@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediChat - AI Symptom Triage</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue-50: #eff6ff;
+      --blue-100: #dbeafe;
+      --blue-500: #3b82f6;
+      --blue-600: #2563eb;
+      --blue-700: #1d4ed8;
+      --blue-800: #1e40af;
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-200: #e5e7eb;
+      --gray-300: #d1d5db;
+      --gray-500: #6b7280;
+      --gray-600: #4b5563;
+      --gray-700: #374151;
+      --gray-900: #111827;
+      --green-500: #22c55e;
+      --orange-500: #f97316;
+      --red-50: #fef2f2;
+      --red-100: #fee2e2;
+      --red-200: #fecaca;
+      --red-600: #dc2626;
+      --red-700: #b91c1c;
+      --yellow-50: #fefce8;
+      --yellow-100: #fef9c3;
+      --yellow-500: #eab308;
+      --yellow-800: #854d0e;
+      --yellow-900: #713f12;
+      --amber-50: #fffbeb;
+      --amber-200: #fde68a;
+      --amber-800: #92400e;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #fff;
+      color: var(--gray-900);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Disclaimer Banner */
+    .disclaimer {
+      background: var(--amber-50);
+      border-bottom: 1px solid var(--amber-200);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--amber-800);
+    }
+    .disclaimer strong { font-weight: 600; }
+
+    /* Header */
+    .header {
+      border-bottom: 1px solid var(--gray-200);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .header-logo {
+      width: 32px; height: 32px;
+      background: var(--blue-600);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 16px;
+    }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .new-chat-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--blue-600); font-size: 14px; font-weight: 500;
+    }
+    .new-chat-btn:hover { color: var(--blue-800); }
+
+    /* Messages Area */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 16px;
+    }
+    .messages-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Welcome */
+    .welcome {
+      text-align: center;
+      padding: 64px 0;
+    }
+    .welcome-icon {
+      width: 64px; height: 64px;
+      background: var(--blue-100);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 28px;
+    }
+    .welcome h2 { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+    .welcome p { color: var(--gray-500); max-width: 400px; margin: 0 auto; line-height: 1.5; }
+
+    /* Message Row */
+    .message-row {
+      display: flex;
+      gap: 12px;
+    }
+    .message-row.user { justify-content: flex-end; }
+
+    .avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 14px;
+    }
+    .avatar.ai { background: var(--blue-600); color: #fff; }
+    .avatar.user { background: var(--gray-300); color: var(--gray-600); }
+
+    .message-bubble {
+      max-width: 80%;
+      border-radius: 12px;
+      padding: 12px 16px;
+      line-height: 1.5;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+    .message-row.user .message-bubble { background: var(--blue-600); color: #fff; }
+    .message-row.ai .message-bubble { background: var(--gray-100); color: var(--gray-900); }
+
+    /* Assessment Card */
+    .assessment-card {
+      margin-top: 12px;
+      border: 1px solid var(--gray-200);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .assessment-body { padding: 16px; }
+    .assessment-body > * + * { margin-top: 12px; }
+    .assessment-body > div:last-child { margin-top: 0; }
+
+    .assessment-section h4 {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .assessment-section ul {
+      list-style: disc;
+      padding-left: 20px;
+      font-size: 13px;
+      color: var(--gray-600);
+    }
+    .assessment-section ul li { margin-bottom: 2px; }
+
+    .assessment-section.red h4 { color: var(--red-700); }
+    .assessment-section.red ul { color: var(--red-600); }
+
+    .assessment-section.green h4 { color: var(--green-500); }
+    .assessment-section.green h4 { color: #16a34a; }
+
+    .assessment-summary { color: var(--gray-700); font-size: 14px; }
+
+    .assessment-disclaimer {
+      padding-top: 8px;
+      border-top: 1px solid var(--gray-100);
+      font-size: 11px;
+      color: var(--gray-500);
+    }
+
+    /* Severity Badge */
+    .badge {
+      display: inline-flex;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .badge.emergency { background: var(--red-600); color: #fff; }
+    .badge.urgent { background: var(--orange-500); color: #fff; }
+    .badge.non_urgent { background: var(--yellow-500); color: var(--yellow-900); }
+    .badge.self_care { background: var(--green-500); color: #fff; }
+
+    /* Emergency Alert */
+    .emergency-alert {
+      background: var(--red-600);
+      color: #fff;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .emergency-alert .icon { font-size: 28px; flex-shrink: 0; }
+    .emergency-alert p:first-child { font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+    .emergency-alert p:last-child { font-size: 13px; opacity: 0.9; }
+
+    /* Loading */
+    .loading-row { display: flex; gap: 12px; }
+    .loading-dots {
+      background: var(--gray-100);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      gap: 4px;
+    }
+    .loading-dots span {
+      width: 8px; height: 8px;
+      background: var(--gray-400);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-6px); }
+    }
+
+    /* Error */
+    .error-box {
+      background: var(--red-50);
+      border: 1px solid var(--red-200);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--red-700);
+    }
+
+    /* Input Area */
+    .input-area {
+      border-top: 1px solid var(--gray-200);
+      background: #fff;
+      padding: 16px;
+    }
+    .input-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      gap: 12px;
+    }
+    .input-inner textarea {
+      flex: 1;
+      border: 1px solid var(--gray-300);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      min-height: 44px;
+      max-height: 120px;
+    }
+    .input-inner textarea:focus {
+      border-color: var(--blue-500);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.2);
+    }
+    .input-inner textarea:disabled {
+      background: var(--gray-50);
+      color: var(--gray-500);
+    }
+    .send-btn {
+      width: 44px; height: 44px;
+      background: var(--blue-600);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .send-btn:hover { background: var(--blue-700); }
+    .send-btn:disabled { background: var(--gray-300); cursor: not-allowed; }
+
+    /* Scrollbar */
+    .messages::-webkit-scrollbar { width: 6px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+  <div class="disclaimer">
+    <span>&#9888;</span>
+    <p><strong>Disclaimer:</strong> MediChat is for informational purposes only and does not constitute medical advice. Always consult a healthcare professional.</p>
+  </div>
+
+  <header class="header">
+    <div class="header-left">
+      <div class="header-logo">&#9764;</div>
+      <h1>MediChat</h1>
+    </div>
+    <button class="new-chat-btn" onclick="resetChat()">New Chat</button>
+  </header>
+
+  <main class="messages" id="messages">
+    <div class="messages-inner" id="messages-inner">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">&#9764;</div>
+        <h2>Welcome to MediChat</h2>
+        <p>Describe your symptoms and I'll help assess your condition and provide recommendations. Remember, this is not a substitute for professional medical advice.</p>
+      </div>
+    </div>
+  </main>
+
+  <div class="input-area">
+    <div class="input-inner">
+      <textarea id="input" placeholder="Describe your symptoms..." rows="1"></textarea>
+      <button class="send-btn" id="send-btn" onclick="handleSend()">&#10148;</button>
+    </div>
+  </div>
+
+  <script>
+    let sessionId = null;
+    let messages = [];
+    let loading = false;
+
+    const input = document.getElementById('input');
+    const messagesInner = document.getElementById('messages-inner');
+    const welcome = document.getElementById('welcome');
+    const sendBtn = document.getElementById('send-btn');
+    const messagesContainer = document.getElementById('messages');
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    });
+
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+    });
+
+    function scrollToBottom() {
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function renderAssessment(triage) {
+      const levelLabels = {
+        emergency: 'EMERGENCY',
+        urgent: 'URGENT',
+        non_urgent: 'NON-URGENT',
+        self_care: 'SELF-CARE'
+      };
+
+      let html = '<div class="assessment-card">';
+
+      if (triage.triage_level === 'emergency') {
+        html += `
+          <div class="emergency-alert">
+            <span class="icon">&#128657;</span>
+            <div>
+              <p>EMERGENCY - Seek Immediate Medical Attention</p>
+              <p>Call your local emergency number (911 in the US) or go to the nearest emergency room immediately. Do not wait.</p>
+            </div>
+          </div>`;
+      }
+
+      html += '<div class="assessment-body">';
+      html += `<span class="badge ${triage.triage_level}">${levelLabels[triage.triage_level]}</span>`;
+      html += `<p class="assessment-summary">${escapeHtml(triage.summary)}</p>`;
+
+      if (triage.possible_conditions && triage.possible_conditions.length) {
+        html += '<div class="assessment-section">';
+        html += '<h4>&#128203; Possible Conditions</h4><ul>';
+        triage.possible_conditions.forEach(c => { html += `<li>${escapeHtml(c)}</li>`; });
+        html += '</ul></div>';
+      }
+
+      if (triage.recommendations && triage.recommendations.length) {
+        html += '<div class="assessment-section green">';
+        html += '<h4>&#10003; Recommendations</h4><ul>';
+        triage.recommendations.forEach(r => { html += `<li>${escapeHtml(r)}</li>`; });
+        html += '</ul></div>';
+      }
+
+      if (triage.red_flags && triage.red_flags.length) {
+        html += '<div class="assessment-section red">';
+        html += '<h4>&#9888; Watch For These Red Flags</h4><ul>';
+        triage.red_flags.forEach(f => { html += `<li>${escapeHtml(f)}</li>`; });
+        html += '</ul></div>';
+      }
+
+      if (triage.disclaimer) {
+        html += `<div class="assessment-disclaimer">&#9878; ${escapeHtml(triage.disclaimer)}</div>`;
+      }
+
+      html += '</div></div>';
+      return html;
+    }
+
+    function renderMessages() {
+      const welcomeEl = document.getElementById('welcome');
+      const html = messages.map((msg) => {
+        if (msg.role === 'user') {
+          return `
+            <div class="message-row user">
+              <div class="message-bubble">${escapeHtml(msg.content)}</div>
+              <div class="avatar user">&#128100;</div>
+            </div>`;
+        } else {
+          let content = escapeHtml(msg.content);
+          if (msg.triage_data) {
+            content += renderAssessment(msg.triage_data);
+          }
+          return `
+            <div class="message-row ai">
+              <div class="avatar ai">M</div>
+              <div class="message-bubble">${content}</div>
+            </div>`;
+        }
+      }).join('');
+
+      messagesInner.innerHTML = (messages.length === 0 ? welcome?.outerHTML || '' : '') + html;
+
+      if (loading) {
+        messagesInner.innerHTML += `
+          <div class="loading-row">
+            <div class="avatar ai">M</div>
+            <div class="loading-dots">
+              <span></span><span></span><span></span>
+            </div>
+          </div>`;
+      }
+
+      scrollToBottom();
+    }
+
+    async function handleSend() {
+      const text = input.value.trim();
+      if (!text || loading) return;
+
+      loading = true;
+      input.value = '';
+      input.style.height = 'auto';
+      input.disabled = true;
+      sendBtn.disabled = true;
+
+      messages.push({ role: 'user', content: text, triage_data: null });
+      renderMessages();
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            session_id: sessionId,
+            message: text
+          })
+        });
+
+        if (!res.ok) throw new Error('Server error');
+
+        const data = await res.json();
+        sessionId = data.session_id;
+
+        messages.push({
+          role: 'assistant',
+          content: data.reply,
+          triage_data: data.triage
+        });
+      } catch (err) {
+        messages.push({
+          role: 'assistant',
+          content: 'Sorry, something went wrong. Please try again.',
+          triage_data: null
+        });
+      } finally {
+        loading = false;
+        input.disabled = false;
+        sendBtn.disabled = false;
+        renderMessages();
+        input.focus();
+      }
+    }
+
+    function resetChat() {
+      sessionId = null;
+      messages = [];
+      loading = false;
+      input.value = '';
+      input.disabled = false;
+      sendBtn.disabled = false;
+      renderMessages();
+    }
+
+    renderMessages();
+  </script>
+
+</body>
+</html>
